@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mighty Beanz Collection</title>
+<meta name="claude:search" content="A collection tracker for Mighty Beanz toys, covering the original Series 1 and the Star Wars series. Pick a series, mark each bean as owned, count how many of each you have, and filter by owned, missing or doubles. Clean minimal gallery grid of bean pictures, like a collector's checklist.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Beanz">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, precise, collector's catalogue
+   IDEA: a gallery checklist; the home is a shelf of series, each a fan of beans
+   PICTURE: home: each series card fans five of its beans; series: the grid itself, owned in colour, missing ghosted
+   COLOUR and TYPE: near-white / near-black, one orange accent; Inter throughout
+   LAYOUT: home = title, overall totals, series cards; series = slim header with back, progress, filters, grid by group */
+:root{color-scheme:light;--bg:#fafafa;--card:#fff;--ink:#111113;--ink2:#3a3a40;--mute:#86868c;--line:#ececef;--soft:#f3f3f5;--hdr:rgba(250,250,250,.85);--ownline:#ffc49c;--acc:#ff6a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e0e10;--card:#17171a;--ink:#f2f2f3;--ink2:#c9c9cf;--mute:#8c8c94;--line:#26262b;--soft:#1f1f23;--hdr:rgba(14,14,16,.85);--ownline:#7a3a10}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e0e10;--card:#17171a;--ink:#f2f2f3;--ink2:#c9c9cf;--mute:#8c8c94;--line:#26262b;--soft:#1f1f23;--hdr:rgba(14,14,16,.85);--ownline:#7a3a10}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body.locked{overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:1200px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left));padding-right:max(4vw,16px,env(safe-area-inset-right))}
+
+/* home */
+#home{padding-top:calc(env(safe-area-inset-top) + clamp(28px,6vw,64px));padding-bottom:48px}
+.hello{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 32px;flex-wrap:wrap;margin-bottom:28px}
+.hello h1{margin:0;font-size:clamp(32px,6vw,48px);font-weight:700;letter-spacing:-.04em;line-height:1.02}
+.brand{display:flex;align-items:center;gap:14px}.brand img{width:clamp(44px,8vw,56px);height:auto;border-radius:24%}
+.hello p{margin:6px 0 0;color:var(--mute)}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+.series{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:0;overflow:hidden;transition:box-shadow .25s,transform .25s}
+.cover{position:relative;height:210px;background:var(--soft);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cover img{height:150px;width:auto;margin:0 -14px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.18));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.cover img:nth-of-type(1){transform:translateY(18px) rotate(-14deg)}
+.cover img:nth-of-type(2){transform:translateY(5px) rotate(-7deg);position:relative;z-index:1}
+.cover img:nth-of-type(3){transform:translateY(0) scale(1.08);position:relative;z-index:2}
+.cover img:nth-of-type(4){transform:translateY(5px) rotate(7deg);position:relative;z-index:1}
+.cover img:nth-of-type(5){transform:translateY(18px) rotate(14deg)}
+.cover .tag{position:absolute;top:14px;left:16px;font-size:12px;font-weight:600;color:var(--mute)}
+.cover .done{position:absolute;top:12px;right:14px;font-size:12px;font-weight:600;background:var(--acc);color:#fff;border-radius:99px;padding:3px 10px}
+.meta{padding:18px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.meta h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.meta .sub{color:var(--mute);font-size:13px;margin-top:2px}
+.prog{display:flex;align-items:center;gap:12px}
+.prog .bar{flex:1;margin:0}
+.prog b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mini{display:flex;gap:18px;font-size:13px;color:var(--mute)}
+.mini b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.homefoot{margin-top:28px;color:var(--mute);font-size:12px}
+@media (hover:hover){.series:hover{box-shadow:0 14px 40px rgba(0,0,0,.08);transform:translateY(-2px)}
+ .series:hover .cover img:nth-of-type(1){transform:translateY(12px) rotate(-18deg) translateX(-8px)}
+ .series:hover .cover img:nth-of-type(5){transform:translateY(12px) rotate(18deg) translateX(8px)}}
+
+/* series view */
+header{position:sticky;top:0;z-index:5;background:var(--hdr);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.back{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:10px 0 0;height:40px;color:var(--mute);font-size:14px;font-weight:500}
+.back::before{content:"";width:8px;height:8px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:2px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding-top:4px}
+.top h1{margin:0;font-size:clamp(22px,3vw,30px);font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.top h1 span{color:var(--mute);font-weight:500}
+.stats{display:flex;gap:28px}
+.stat{line-height:1.1}
+.stat b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat small{font-size:12px;color:var(--mute)}
+.bar{height:3px;background:var(--line);border-radius:3px;margin:14px 0 12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.controls{display:flex;gap:10px;flex-wrap:wrap;padding-bottom:12px}
+.search{flex:1 1 220px;font:16px Inter,-apple-system,sans-serif;padding:0 14px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);-webkit-appearance:none;appearance:none}
+.search::placeholder{color:var(--mute)}
+.seg{display:flex;background:var(--soft);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:0 14px;height:36px;border-radius:8px;font-size:14px;font-weight:500;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.ghost{border:1px solid var(--line);background:var(--card);height:42px;padding:0 14px;border-radius:10px;font-size:14px;font-weight:500}
+main{padding-top:4px;padding-bottom:48px}
+.grp{margin:32px 0 12px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.grp span{color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.bean{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:10px;transition:border-color .2s}
+.bean.own{border-color:var(--ownline)}
+.pic{position:relative;height:150px;border:0;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;padding:12px;width:100%}
+.pic img{max-width:100%;max-height:126px;object-fit:contain;transition:opacity .3s;-webkit-user-drag:none;pointer-events:none}
+.bean:not(.own) .pic img{filter:grayscale(1);opacity:.35}
+.num{position:absolute;top:8px;left:10px;font-size:11px;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
+.chk{position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;background:var(--acc);display:none;align-items:center;justify-content:center}
+.chk::after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.own .chk{display:flex}
+.name{font-weight:600;font-size:14px;line-height:1.25;letter-spacing:-.01em}
+.theme{font-size:12px;color:var(--mute);margin-top:2px}
+.foot{display:flex;align-items:center;gap:8px;margin-top:auto}
+.tog{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:none;font-size:13px;font-weight:500;color:var(--mute);white-space:nowrap}
+.own .tog{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;height:40px;flex:none}
+.step button{width:38px;height:100%;border:0;background:none;font-size:18px;color:var(--mute)}
+.step .n{min-width:22px;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.empty{padding:80px 0;text-align:center;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:20px;padding:0;width:min(440px,92vw);max-height:86vh;overflow:auto;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.25);-webkit-overflow-scrolling:touch}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:22px;display:flex;flex-direction:column;gap:14px}
+.hero{background:var(--soft);border-radius:14px;height:220px;display:flex;align-items:center;justify-content:center}
+.hero img{max-height:190px;max-width:90%}
+.dlg h3{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.dlg p{margin:0;white-space:pre-line;font-size:14px;color:var(--ink2)}
+.dlg a{color:var(--acc);font-weight:500;font-size:14px;text-decoration:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.row a{margin-right:auto}
+.primary{background:var(--ink);color:var(--bg);border:0;height:42px;padding:0 18px;border-radius:10px;font-size:14px;font-weight:500}
+textarea{width:100%;min-height:110px;font:16px ui-monospace,Menlo,monospace;border-radius:10px;border:1px solid var(--line);padding:10px;background:var(--soft);color:var(--ink);resize:vertical}
+#bkMsg{font-size:13px;color:var(--acc);margin-right:auto}
+footer{color:var(--mute);font-size:12px;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+footer a{color:inherit}
+.sync{display:block;margin-bottom:6px}
+@media (hover:hover){.bean:hover .pic img{transform:scale(1.04)}.pic img{transition:opacity .3s,transform .3s}.step button:hover{color:var(--ink)}}
+@media (max-width:600px){
+ header{position:relative}
+ .top h1{font-size:22px;width:100%}
+ .stats{gap:20px}.stat b{font-size:18px}
+ .search{flex-basis:100%}
+ .seg{flex:1}.seg button{flex:1;padding:0 4px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .bean{padding:8px;gap:8px;border-radius:14px}
+ .pic{height:128px;padding:10px}.pic img{max-height:108px}
+ .foot{flex-wrap:wrap;gap:6px}
+ .tog{flex:1 1 100%;height:38px}
+ .step{flex:1 1 100%;justify-content:space-between}.step button{width:48px}
+ .cover{height:180px}.cover img{height:128px;margin:0 -12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="home" class="wrap" hidden>
+ <div class="hello">
+  <div class="brand"><img src="icon.svg" alt="" width="52" height="52"><div><h1>Mighty Beanz</h1><p>Your collection</p></div></div>
+  <div class="stats">
+   <div class="stat"><b id="hUnique">0</b><small>Collected</small></div>
+   <div class="stat"><b id="hTotal">0</b><small>Total beanz</small></div>
+   <div class="stat"><b id="hDupes">0</b><small>Doubles</small></div>
+  </div>
+ </div>
+ <div class="shelf" id="shelf"></div>
+ <div class="homefoot"><span class="sync">Saved on this device</span>Names and images from the <a href="https://mightybeanz.fandom.com/" target="_blank" rel="noopener" style="color:inherit">Mighty Beanz Wiki</a>.</div>
+</section>
+
+<div id="view" hidden>
+<header><div class="wrap">
+ <button class="back" id="backBtn">All series</button>
+ <div class="top">
+  <h1 id="vTitle"></h1>
+  <div class="stats">
+   <div class="stat"><b id="sUnique">0/60</b><small>Collected</small></div>
+   <div class="stat"><b id="sTotal">0</b><small>Total</small></div>
+   <div class="stat"><b id="sDupes">0</b><small>Doubles</small></div>
+  </div>
+ </div>
+ <div class="bar"><i id="bar" style="width:0"></i></div>
+ <div class="controls">
+  <input type="search" class="search" id="q" placeholder="Search by name, number or theme" aria-label="Search beans" autocomplete="off" autocorrect="off" spellcheck="false">
+  <div class="seg" id="filters">
+   <button data-f="all" class="on">All</button><button data-f="own">Owned</button><button data-f="need">Missing</button><button data-f="dupe">Doubles</button>
+  </div>
+  <button class="ghost" id="backupBtn">Backup</button>
+ </div>
+</div></header>
+<main class="wrap" id="main"></main>
+<footer class="wrap"><span class="sync">Saved on this device</span><span id="credit"></span></footer>
+</div>
+
+<dialog id="info"><div class="dlg" id="infoBody"></div></dialog>
+<dialog id="backup"><div class="dlg">
+ <h3>Backup &amp; restore</h3>
+ <p>This backup holds every series. Save the text somewhere safe, or paste a backup and press Restore.</p>
+ <textarea id="bk" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+ <div class="row"><span id="bkMsg"></span><button class="ghost" id="bkCopy">Copy</button><button class="ghost" id="bkLoad">Restore</button><button class="ghost" id="bkReset">Reset</button><button class="primary" id="bkClose">Done</button></div>
+</div></dialog>
+
+<script>
+{
+const SERIES=[
+ {id:"s1",hash:"series-1",name:"Series 1",full:"Mighty Beanz <span>Series 1</span>",sub:"The original series · 2003",
+  key:"mightybeanz-s1-v1",doc:n=>"b"+n,img:n=>"img/"+String(n).padStart(2,"0")+".webp",cover:[41,38,36,56,46],
+  groups:[["Rookie",1,20],["Advanced",21,40],["Pro",41,60]],
+  wiki:"https://mightybeanz.fandom.com/wiki/Series_1_(2003)",beans:[{"n":1,"name":"Rock 'N' Roll Bean","theme":"Musician","page":"Rock 'N' Roll Bean","desc":"With his favorite red guitar setting the stage alight, rockin’ and rollin’ is his way of life. Oozing style and charisma, Rock n’ Roll Bean always keeps his cool. Obsessed with perfection, he spends hours getting his hair to look right and when he starts-a-rockin’ his fans start flocking!!!\n\nFAVOURITE FOOD: Chocolate-coated, deep-fried cheeseburgers.\n\nMMP 50"},{"n":2,"name":"Heavy Metal Bean","theme":"Musician","page":"Heavy Metal Bean","desc":"Heavy Metal Bean loves to bounce, scream and play endless beats on his 42-piece drum kit. He wears headphones under his hair so you have to hold up a sign whenever you want to tell him something!!! With a part time job as a cleaner, he sweeps the floor with his long hair while headbanging!\n\nFAVOURITE BAND: Beanz and Roses.\n\nMMP 50"},{"n":3,"name":"Pop Star Bean","theme":"Musician","page":"Pop Star Bean","desc":"Pop Star Bean loves to dance and giggle! She knows everything about fashion and is always two trends ahead. With tons of hits, including “Bean Around the World” and “Where You Bean Lately”, she is often in a hurry and has to go straight from Bean training to a cool fashion shoot or to film a new music video.\n\nFAVOURITE OUTFIT: Pink sparkling cowgirl hat.\n\nMMP 50"},{"n":4,"name":"Deejay Bean","theme":"Musician","page":"Deejay Bean","desc":"Deejay Bean is raving mad and has tons of crazy energy to dance for hours at parties and discos. A walking jukebox of info about techno, he’ll talk your ear off all night! Deejay Bean has released a top-selling CD of his work called 3-Bean-Mix.\n\nFAVOURITE SMELL: Old vinyl records.\n\nMMP 50"},{"n":5,"name":"Rapper Bean","theme":"Musician","page":"Rapper Bean","desc":"So cool he wears his sunglasses at night and talks only in rhyme. He’s the Supreme Bean of the team and can rap his way out of any situation. A funky dancer, he can bust moves so fast that his hands are a blur! And the clock round his neck is there to remind you he can bust a rhyme any time!\n\nFAVOURITE SONG: Who Let Da Beanz Out?\n\nMMP 125"},{"n":6,"name":"Wizard Bean","theme":"Fairytale","page":"Wizard Bean","desc":"This wacky old wizard is a powerful Bean who has studied magic for centuries. He knows so many spells that he gets the words muddled and you never know exactly how things will turn out. He is kind and gentle and lots of fun at parties.\n\nFAVOURITE PHRASE: Abra-ca… uh… wait, it’ll come to me.\n\nMP 50"},{"n":7,"name":"Fairy Princess Bean","theme":"Fairytale","page":"Fairy Princess Bean","desc":"Fairy Princess Bean is so beautiful that she takes your breath away. She is very shy and likes to spend time in the enchanted woods, with her best friend Dragon Bean, collecting toadstools and talking to frogs.\n\nFAVOURITE DRESS: A gown made from rose petals and snowflakes covered by pixie dust.\n\nMMP 50"},{"n":8,"name":"Prince Charming Bean","theme":"Fairytale","page":"Prince Charming Bean","desc":"Handsome, charming and brave, this Bean loves nothing more than performing heroic deeds, rescuing damsels in distress and slaying monsters. During the off-season he fills in time by cleaning out gutters and mowing lawns.\n\nFAVOURITE HOBBY: Polishing his suit of armour.\n\nMMP 50"},{"n":9,"name":"Dragon Bean","theme":"Fairytale","page":"Dragon Bean","desc":"Despite everything you’ve heard about dragons, this one is friendly and funloving. He can fly, turn invisible and shoot fire out of his nostrils, which makes him very popular at barbeques.\n\nFAVOURITE SONG: Stop Dragon My Heart Around.\n\nMMP 125"},{"n":10,"name":"Evil Queen Bean","theme":"Fairytale","page":"Evil Queen Bean","desc":"Evil Queen Bean is a nasty and selfish Bean who is always looking for a way to take over as team leader. The team keeps her on because she is a very powerful sorceress and she often casts spells on them to make them forget all the nasty things she does.\n\nFAVOURITE HOBBY: Gazing into the mirror and laughing madly.\n\nMMP 50"},{"n":11,"name":"Lion Bean","theme":"Circus","page":"Lion Bean","desc":"The king of the jungle is an important member of the team. Unable to be tamed, he’ll never take defeat lion down! Full of raw power, this beast carries his own whip and chair and keeps everyone else at bay!\n\nFAVOURITE FOOD: Anyone who gets in his way!\n\nMMP 50"},{"n":12,"name":"Ring Master Bean","theme":"Circus","page":"Ring Master Bean","desc":"Ringmaster Bean is the master of ceremonies. Keeping the whole team motivated and running smoothly is his job. He’s the guy that’s always shouting and waving his arms around getting the team revved up. With a big heart, you can depend on him to be the leader of the Circus Team.\n\nFAVOURITE SAYING: “Step right up!”\n\nMMP 50"},{"n":13,"name":"Cannonball Bean","theme":"Circus","page":"Cannonball Bean","desc":"With his favourite Cannonball he calls “Big Bertha”, Cannonball Bean launched his career back when he was a tiny Bean shoot while cleaning inside a cannon that accidentally went off! With an explosive personality that draws the biggest crowds, he’s the Supreme Bean of the team without any trace of fear or common sense!!!\n\nFAVOURITE HANGOUT: Emergency ward.\n\nMMP 125"},{"n":14,"name":"Clown Bean","theme":"Circus","page":"Clown Bean","desc":"A completely unorganised and clumsy joker, just one look at Clown Bean is enough to make your sides split (and that’s what he counts on to help him win in a competition)! He has a one-wheel bike, 200 pairs of giant shoes and thousands of bad jokes that’ll have you rolling in the aisles!\n\nFAVOURITE JOKE: Q: What do you call someone who hides in the bushes and follows Beanz around?\n\nA: A Bean Stalk-er! Get it? Ha-ha-ha-ha!\n\nMMP50"},{"n":15,"name":"Juggler Bean","theme":"Circus","page":"Juggler Bean","desc":"She can’t stop juggling! She’s an embarrassment to take anywhere as she juggles everything in site. She likes to juggle tasks and is always eager to please!!! If you try to talk to her she tends to roll her eyes.\n\nFAVOURITE HOBBY: Tossing pizza dough.\n\nMMP50"},{"n":16,"name":"Brawl Bean","theme":"Wrestling","page":"Brawl Bean","desc":"Brawl Bean is big and powerful and never gives up. If he gets you in a bear hug, you’re finished!!! Luckily he’s kinda stupid so you can always play a trick on him to get you out of trouble.\n\nFAVOURITE SAYING: “Duh…”\n\nMMP 50"},{"n":17,"name":"Body Slam Bean","theme":"Wrestling","page":"Body Slam Bean","desc":"Spending more time in the air than in the ring, this angel of pain likes to spring from the ropes and drop like a rock on to any opponent. She eats all day and lifts heavy weights to keep herself in good solid shape.\n\nFAVOURITE SAYING: “I’ve got a crush on you, dude”!\n\nMMP 50"},{"n":18,"name":"Tuff Bean","theme":"Wrestling","page":"Tuff Bean","desc":"This old-school wrestler is the World Beanz Wrestling Champ 10 times over!!! With nothing left to prove he wrestles harder than ever because he doesn’t know when to quit! He’s his own biggest fan.\n\nFAVOURITE CATCH PHRASE: I’m ruff, tuff and totally buff!\n\nMMP 125"},{"n":19,"name":"Bane Bean","theme":"Wrestling","page":"Bane Bean","desc":"This guy is scary! Every other wrestler is too scared to fight him!!! He foams at the mouth and once he hears the bell to start the round he can not be stopped. He’s a fighting machine!\n\nFAVOURITE FOOD: He chews nails. Not his own, real nails!\n\nMMP 50"},{"n":20,"name":"Referee Bean","theme":"Wrestling","page":"Referee Bean","desc":"Referee Bean has lost his hearing from one too many knocks to the head. He always tries to keep things in order and make the teams play fair but spends most of his time getting knocked out of the way. He’s had a steel plate put into his head to absorb the nasty knocks.\n\nFAVOURITE SAYING: “Come on, guys! Put me down!”\nMMP 50"},{"n":21,"name":"Skater Bean","theme":"Extreme Sports","page":"Skater Bean","desc":"This dude is a demon on wheels and lives to rip it up. He knows every cool trick and move ever invented and is the king of the half pipe. He’s overly confident and a complete smart alec.\n\nFAVOURITE DRINK: Skateraide\n\nMMP 100"},{"n":22,"name":"Surfer Dude Bean","theme":"Extreme Sports","page":"Surfer Dude Bean","desc":"This Bean is never out of water! If he’s not riding a swell or shooting a tube, he’s waxing up his board and telling shark stories around a burning camp fire. All the girls hang around him but he never notices because he’s too busy watching for the next big peak. Life for Surfer Dude Bean is a beach!\n\nFAVOURITE FOOD: Fish and chips.\n\nMMP 100"},{"n":23,"name":"Moto-x Bean","theme":"Extreme Sports","page":"Moto-x Bean","desc":"A total rev-head who loves the smell of grease and burnt rubber. If he’s not tearing up a dirt track covered in mud, he’s doing burnouts or jumping parked trucks in the car park.\n\nFAVOURITE FOOD: Doughnuts.\n\nMMP 100"},{"n":24,"name":"Snowboarder Bean","theme":"Extreme Sports","page":"Snowboarder Bean","desc":"This cool dude loves to carve it up out on the slopes with his buddies. No mountain is too steep and no temperature is too low to keep this keen Bean from getting some phat air! There’s just snow stoppin’ him!\n\nFAVOURITE FOOD: Frozen yoghurt.\n\nMMP 100"},{"n":25,"name":"Stunt Bean","theme":"Extreme Sports","page":"Stunt Bean","desc":"Stunt Bean will perform the insane jumps, death defying leaps and risky tricks that no other Bean will even try! With nerves of pure steel, this dare devil laughs at danger and scoffs at fear.\n\nFAVOURITE SAYING: “Somebody grab a hose and put me out!”\n\nMMP 250"},{"n":26,"name":"Chief Bean / Cowboy Bean","theme":"Western","page":"Chief Bean","desc":"Last of his ancient tribe, this wise old Bean has the wisdom and courage to lead the team to victory. Father of Hiawatha Bean, Chief Bean wears a headdress of the finest feathers in the land to display his grandeur.\n\nFAVOURITE HOBBY: Carving totem poles.\n\nMMP 250"},{"n":27,"name":"Bandito Bean","theme":"Western","page":"Bandito Bean","desc":"This greasy gunslinger is the terror of Western Moon. An outlaw with a huge bounty on his head, he blows up banks, robs old ladies and ties other Beanz to railway tracks just for fun.\n\nFAVOURITE HOBBY: Grunting and spitting.\n\nMMP 100"},{"n":28,"name":"Burlesque Bean","theme":"Western","page":"Burlesque Bean","desc":"Burlesque Bean spends most of her time dancing in the saloon, showing off in front of the cowboys. She’s ultra sneaky but has a heart of gold and would do anything for her best friend Hiawatha Bean.\n\nFAVOURITE HOBBY: Winking across the bar.\n\nMMP 100"},{"n":29,"name":"Sheriff Bean","theme":"Western","page":"Sheriff Bean","desc":"In such a rowdy town, a cool, calm lawman like Sheriff Bean is kept mighty busy breaking up fights in the saloon and shooting it out with rustlers. He’s the fastest gun in the West and is ready to challenge any Bean who stands in his way.\n\nFAVOURITE SAYING: “Reach fer it, mister!”\n\nMMP 10"},{"n":30,"name":"Hiawatha Bean / Cow Bean","theme":"Western","page":"Hiawatha Bean","desc":"Beautiful daughter of the Chief, her name translates to ‘Dances with Moccasins’. She is gentle, levelheaded, and good at sending complex smoke signals and loves to make clothing with fringes on them.\n\nFAVOURITE QUESTION: How?\n\nMMP 100"},{"n":31,"name":"Bonez Bean","theme":"Horror","page":"Bonez Bean","desc":"This Bean likes to hang around in closets in his spare time! He often has trouble with the dog next door and his other teammates are always ribbing him about it. Nothing to hide here, this Bean will rattle you.\n\nFAVOURITE DRINK: Milk, to keep his calcium levels up.\n\nMMP 100"},{"n":32,"name":"Zombie Bean","theme":"Horror","page":"Zombie Bean","desc":"Zombie Bean is always dead tired, a little slow on his feet and has a rotten personality. His team mates complain he‘s a little on the nose and he attracts flies, so they pop him in the fridge between training sessions to try to freshen him up.\n\nFAVOURITE FOOD: Brains and salad.\n\nMMP 100"},{"n":33,"name":"Blood Thirsty Bean","theme":"Horror","page":"Blood Thirsty Bean","desc":"Blood Thirsty Bean insists on training at night and takes too many blood breaks, but he really is a nice Bean. He gets into a flap easily and can fly off the handle if teased. He has a bad habit of staring at people’s necks when talking to them.\n\nFAVOURITE SAYING: “This sucks!”\n\nMMP 250"},{"n":34,"name":"Scream Bean","theme":"Horror","page":"Scream Bean","desc":"When it comes to being spooky, this guy loves to get into the spirit of things, but never ghost too far! After training, he likes to slip on a fresh, white sheet and head out to his favourite haunt for a good fright out.\n\nFAVOURITE FOOD: Ice scream.\n\nMMP 100"},{"n":35,"name":"Brainless Bean","theme":"Horror","page":"Brainless Bean","desc":"Part of an experiment that was never completed, Brainless Bean walks around with his brains in his hands trying to find the doctor who started the operation. He has the professor’s picture permanently plastered on his screen so he won’t forget what he looks like!\n\nFAVOURITE HOBBY: Watching TV.\n\nMMP 100"},{"n":36,"name":"Builder Bean","theme":"Workforce","page":"Builder Bean","desc":""},{"n":37,"name":"Officer Bean","theme":"Workforce","page":"Officer Bean","desc":""},{"n":38,"name":"Butcher Bean","theme":"Workforce","page":"Butcher Bean","desc":""},{"n":39,"name":"Nurse Bean","theme":"Workforce","page":"Nurse Bean","desc":""},{"n":40,"name":"Fire Fighter Bean","theme":"Workforce","page":"Fire Fighter Bean","desc":""},{"n":41,"name":"Zebra Bean","theme":"Animals","page":"Zebra Bean","desc":""},{"n":42,"name":"Baboon Bean","theme":"Animals","page":"Baboon Bean","desc":""},{"n":43,"name":"Hippo Bean","theme":"Animals","page":"Hippo Bean","desc":""},{"n":44,"name":"Tiger Bean","theme":"Animals","page":"Tiger Bean","desc":""},{"n":45,"name":"Elephant Bean","theme":"Animals","page":"Elephant Bean","desc":""},{"n":46,"name":"Cave Man Bean","theme":"Prehistoric","page":"Cave Man Bean","desc":""},{"n":47,"name":"Cave Baby Bean","theme":"Prehistoric","page":"Cave Baby Bean","desc":""},{"n":48,"name":"Cave Woman Bean","theme":"Prehistoric","page":"Cave Woman Bean","desc":""},{"n":49,"name":"Dino Bean","theme":"Prehistoric","page":"Dino Bean","desc":""},{"n":50,"name":"Sabre Tooth Bean","theme":"Prehistoric","page":"Sabre Tooth Bean","desc":""},{"n":51,"name":"Jelli Bean","theme":"","page":"Jelli Bean","desc":""},{"n":52,"name":"Topsy Turvy Bean","theme":"","page":"Topsy Turvy Bean","desc":""},{"n":53,"name":"Gender Bender Bean","theme":"","page":"Gender Bender Bean","desc":""},{"n":54,"name":"Tattoo Bean","theme":"","page":"Tattoo Bean","desc":""},{"n":55,"name":"Stitched Up Bean","theme":"","page":"Stitched Up Bean","desc":""},{"n":56,"name":"Dogbot Bean","theme":"Futuristic","page":"Dogbot Bean","desc":""},{"n":57,"name":"Bionic Bean","theme":"Futuristic","page":"Bionic Bean","desc":""},{"n":58,"name":"Bean Machine","theme":"Futuristic","page":"Bean Machine","desc":""},{"n":59,"name":"Data Bean","theme":"Futuristic","page":"Data Bean","desc":""},{"n":60,"name":"B-1000 Bean","theme":"Futuristic","page":"B-1000 Bean","desc":""}]},
+ {id:"sw1",hash:"star-wars",name:"Star Wars",full:"Star Wars <span>Series 1</span>",sub:"Star Wars Mighty Beanz · numbers 1–60",
+  key:"mightybeanz-sw1-v1",doc:n=>"sw1-"+n,img:n=>"img/sw/"+String(n).padStart(2,"0")+".webp",cover:[19,7,4,32,5],
+  groups:[["Common",1,30],["Rare",31,50],["Ultra rare",51,60]],
+  wiki:"https://mightybeanz.fandom.com/wiki/Star_Wars_Mighty_Beanz",beans:[{"n":1,"name":"Luke Skywalker","theme":"Common"},{"n":2,"name":"Han Solo","theme":"Common"},{"n":3,"name":"Princess Leia","theme":"Common"},{"n":4,"name":"Darth Vader","theme":"Common"},{"n":5,"name":"R2-D2","theme":"Common"},{"n":6,"name":"Obi-Wan Kenobi","theme":"Common"},{"n":7,"name":"Yoda","theme":"Common"},{"n":8,"name":"Chewbacca","theme":"Common"},{"n":9,"name":"Jabba The Hutt","theme":"Common"},{"n":10,"name":"Battle Droid","theme":"Common"},{"n":11,"name":"C-3PO","theme":"Common"},{"n":12,"name":"Clone Trooper","theme":"Common"},{"n":13,"name":"501st Legion Trooper","theme":"Common"},{"n":14,"name":"Commander Cody","theme":"Common"},{"n":15,"name":"Stormtrooper","theme":"Common"},{"n":16,"name":"Admiral Ackbar","theme":"Common"},{"n":17,"name":"Gamorrean Guard","theme":"Common"},{"n":18,"name":"Count Dooku","theme":"Common"},{"n":19,"name":"Boba Fett","theme":"Common"},{"n":20,"name":"Greedo","theme":"Common"},{"n":21,"name":"Sandtrooper","theme":"Common"},{"n":22,"name":"Anakin Skywalker","theme":"Common"},{"n":23,"name":"Mace Windu","theme":"Common"},{"n":24,"name":"AT-AT Driver","theme":"Common"},{"n":25,"name":"General Grievous","theme":"Common"},{"n":26,"name":"Tie Pilot","theme":"Common"},{"n":27,"name":"Snowtrooper","theme":"Common"},{"n":28,"name":"Wicket","theme":"Common"},{"n":29,"name":"Jawa","theme":"Common"},{"n":30,"name":"Tusken Raider","theme":"Common"},{"n":31,"name":"Padmé Amidala","theme":"Rare"},{"n":32,"name":"Darth Maul","theme":"Rare"},{"n":33,"name":"Anakin Skywalker","theme":"Rare"},{"n":34,"name":"2-1B","theme":"Rare"},{"n":35,"name":"Han Solo","theme":"Rare"},{"n":36,"name":"Cantina Musician","theme":"Rare"},{"n":37,"name":"Bossk","theme":"Rare"},{"n":38,"name":"Lando Calrissian","theme":"Rare"},{"n":39,"name":"Biggs Darklighter","theme":"Rare"},{"n":40,"name":"Jango Fett","theme":"Rare"},{"n":41,"name":"Bib Fortuna","theme":"Rare"},{"n":42,"name":"IG-88","theme":"Rare"},{"n":43,"name":"Emperor Palpatine","theme":"Rare"},{"n":44,"name":"Qui-Gon Jinn","theme":"Rare"},{"n":45,"name":"Rancor Keeper","theme":"Rare"},{"n":46,"name":"Max Rebo","theme":"Rare"},{"n":47,"name":"Luke Rebel Pilot","theme":"Rare"},{"n":48,"name":"Sebulba","theme":"Rare"},{"n":49,"name":"Rancor","theme":"Rare"},{"n":50,"name":"Ponda Baba","theme":"Rare"},{"n":51,"name":"Princess Leia","theme":"Ultra Rare"},{"n":52,"name":"Jar Jar Binks","theme":"Ultra Rare"},{"n":53,"name":"Dengar","theme":"Ultra Rare"},{"n":54,"name":"Kit Fisto","theme":"Ultra Rare"},{"n":55,"name":"Ki-Adi-Mundi","theme":"Ultra Rare"},{"n":56,"name":"Jek Porkins","theme":"Ultra Rare"},{"n":57,"name":"Nien Nunb","theme":"Ultra Rare"},{"n":58,"name":"Salacious Crumb","theme":"Ultra Rare"},{"n":59,"name":"Watto","theme":"Ultra Rare"},{"n":60,"name":"Queen Amidala","theme":"Ultra Rare"}]}
+];
+const byId={};SERIES.forEach(s=>byId[s.id]=s);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const counts={};
+for(const s of SERIES){try{counts[s.id]=JSON.parse(localStorage.getItem(s.key))||{}}catch(e){counts[s.id]={}}}
+const saveLocal=sid=>{try{localStorage.setItem(byId[sid].key,JSON.stringify(counts[sid]))}catch(e){}};
+const cnt=(sid,n)=>counts[sid][n]||0;
+const tally=s=>{let u=0,t=0,d=0;for(const b of s.beans){const c=cnt(s.id,b.n);if(c){u++;t+=c;d+=c-1}}return{u,t,d}};
+let cur=null,filter="all",query="";
+
+/* cloud sync: one private doc per bean in the viewer's Claude account */
+let col=null;const pending={},chains={},timers={};
+const setSync=t=>document.querySelectorAll(".sync").forEach(e=>e.textContent=t);
+function queueWrite(sid,n){
+ if(!col)return;const id=byId[sid].doc(n);pending[id]=true;clearTimeout(timers[id]);
+ timers[id]=setTimeout(()=>{
+  const v=cnt(sid,n),doc=col.doc(id);
+  chains[id]=(chains[id]||Promise.resolve()).then(()=>v?doc.set({c:v}):doc.delete()).catch(()=>setSync("Couldn't sync, saved on this device")).finally(()=>{if(cnt(sid,n)===v)delete pending[id]});
+ },350);
+}
+function parseId(id){let m=/^b(\d+)$/.exec(id);if(m)return["s1",+m[1]];m=/^sw1-(\d+)$/.exec(id);if(m)return["sw1",+m[1]];return null}
+async function connect(){
+ if(!window.claude||!claude.use)return;
+ try{
+  const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+  if(!db||!user)return;
+  const uid=await user.id();if(!uid)return;
+  col=db.collection("data/users/"+uid);
+  setSync("Syncing…");
+  const t=setTimeout(()=>setSync("Offline, saved on this device"),10000);
+  col.onSnapshot(s=>{
+   clearTimeout(t);
+   if(s.metadata&&s.metadata.fromCache&&!s.docs.length)return;
+   const next={};SERIES.forEach(x=>next[x.id]={});
+   s.docs.forEach(d=>{const p=parseId(d.id);if(!p)return;const v=Math.floor(+(d.data()||{}).c);if(p[1]>=1&&p[1]<=60&&v>0)next[p[0]][p[1]]=Math.min(999,v)});
+   for(const id in pending){const p=parseId(id);if(!p)continue;const v=cnt(p[0],p[1]);if(v)next[p[0]][p[1]]=v;else delete next[p[0]][p[1]]}
+   setSync("Synced to your Claude account");
+   let changed=false;
+   for(const x of SERIES)if(JSON.stringify(next[x.id])!==JSON.stringify(counts[x.id])){counts[x.id]=next[x.id];saveLocal(x.id);changed=true}
+   if(changed)route();
+  },()=>{clearTimeout(t);col=null;setSync("Couldn't sync, saved on this device")});
+ }catch(e){col=null}
+}
+
+/* home */
+function renderHome(){
+ let U=0,T=0,D=0;
+ $("shelf").innerHTML=SERIES.map(s=>{
+  const {u,t,d}=tally(s);U+=u;T+=t;D+=d;const pct=Math.round(u/s.beans.length*100);
+  return `<button class="series" data-go="${s.hash}" aria-label="Open ${esc(s.name)}">
+   <div class="cover"><span class="tag">${s.beans.length} beanz</span>${u===s.beans.length?'<span class="done">Complete</span>':""}${s.cover.map(n=>`<img src="${s.img(n)}" alt="" decoding="async">`).join("")}</div>
+   <div class="meta"><div><h2>${esc(s.name)}</h2><div class="sub">${esc(s.sub)}</div></div>
+    <div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><b>${u} / ${s.beans.length}</b></div>
+    <div class="mini"><span><b>${pct}%</b> complete</span><span><b>${t}</b> total</span><span><b>${d}</b> doubles</span></div></div>
+  </button>`;
+ }).join("");
+ $("hUnique").textContent=U;$("hTotal").textContent=T;$("hDupes").textContent=D;
+}
+$("shelf").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)location.hash=b.dataset.go});
+
+/* series view */
+const groupOf=n=>cur.groups.find(g=>n>=g[1]&&n<=g[2]);
+const groupGot=g=>cur.beans.filter(b=>b.n>=g[1]&&b.n<=g[2]&&cnt(cur.id,b.n)).length;
+function card(b){
+ const c=cnt(cur.id,b.n),g=groupOf(b.n);
+ return `<div class="bean${c?" own":""}" data-n="${b.n}">
+  <button class="pic" data-act="info" aria-label="About ${esc(b.name)}"><span class="num">${pad(b.n)}</span><span class="chk"></span><img src="${cur.img(b.n)}" alt="${esc(b.name)}" loading="lazy" decoding="async"></button>
+  <div><div class="name">${esc(b.name)}</div><div class="theme">${esc(b.theme||g[0])}</div></div>
+  <div class="foot"><button class="tog" data-act="toggle">${c?"Owned":"Got it"}</button>
+  <div class="step"><button data-act="dec" aria-label="One less">−</button><span class="n" aria-live="polite">${c}</span><button data-act="inc" aria-label="One more">+</button></div></div>
+ </div>`;
+}
+function renderView(){
+ const q=query.trim().toLowerCase();
+ const list=cur.beans.filter(b=>{
+  const c=cnt(cur.id,b.n);
+  if(filter==="own"&&!c)return false;if(filter==="need"&&c)return false;if(filter==="dupe"&&c<2)return false;
+  return !q||String(b.n)===q||b.name.toLowerCase().includes(q)||(b.theme||"").toLowerCase().includes(q);
+ });
+ $("main").innerHTML=cur.groups.map(g=>{
+  const items=list.filter(b=>b.n>=g[1]&&b.n<=g[2]);if(!items.length)return"";
+  return `<h2 class="grp">${g[0]} <span>${groupGot(g)} of ${g[2]-g[1]+1}</span></h2><div class="grid">${items.map(card).join("")}</div>`;
+ }).join("")||`<div class="empty">No beanz here yet.</div>`;
+ stats();
+}
+function stats(){
+ const {u,t,d}=tally(cur);
+ $("sUnique").textContent=u+"/"+cur.beans.length;$("sTotal").textContent=t;$("sDupes").textContent=d;
+ $("bar").style.width=(u/cur.beans.length*100)+"%";
+}
+function setCount(n,v){
+ v=Math.max(0,Math.min(999,v));const m=counts[cur.id];if(v)m[n]=v;else delete m[n];saveLocal(cur.id);queueWrite(cur.id,n);
+ const el=document.querySelector(`.bean[data-n="${n}"]`);
+ const hide=(filter==="own"&&!v)||(filter==="need"&&v)||(filter==="dupe"&&v<2);
+ if(!el||hide){renderView();return}
+ el.classList.toggle("own",!!v);el.querySelector(".n").textContent=v;el.querySelector(".tog").textContent=v?"Owned":"Got it";
+ const g=groupOf(n);el.closest(".grid").previousElementSibling.querySelector("span").textContent=groupGot(g)+" of "+(g[2]-g[1]+1);
+ stats();
+}
+$("main").addEventListener("click",e=>{
+ const btn=e.target.closest("[data-act]");if(!btn)return;
+ const n=+btn.closest(".bean").dataset.n,act=btn.dataset.act,c=cnt(cur.id,n);
+ if(act==="inc")setCount(n,c+1);
+ else if(act==="dec")setCount(n,c-1);
+ else if(act==="toggle")setCount(n,c?0:1);
+ else if(act==="info")showInfo(n);
+});
+function openDlg(d){document.body.classList.add("locked");d.showModal()}
+for(const d of document.querySelectorAll("dialog")){
+ d.addEventListener("close",()=>document.body.classList.remove("locked"));
+ d.addEventListener("click",e=>{if(e.target===d||e.target.closest("[data-close]"))d.close()});
+}
+function showInfo(n){
+ const b=cur.beans.find(x=>x.n===n),g=groupOf(n);
+ const link=b.page?"https://mightybeanz.fandom.com/wiki/"+encodeURIComponent(b.page.replace(/ /g,"_")):cur.wiki;
+ const meta=cur.id==="s1"?`#${b.n} · ${b.theme?esc(b.theme)+" · ":""}${g[0]} team`:`#${b.n} · ${esc(b.theme)}`;
+ $("infoBody").innerHTML=`<div class="hero"><img src="${cur.img(n)}" alt="${esc(b.name)}"></div>
+  <div><h3>${esc(b.name)}</h3><div class="theme">${meta} · You own ${cnt(cur.id,n)}</div></div>
+  ${b.desc?`<p>${esc(b.desc)}</p>`:`<p class="theme">No bio on the wiki yet.</p>`}
+  <div class="row"><a href="${link}" target="_blank" rel="noopener">View on wiki ↗</a><button class="primary" data-close>Close</button></div>`;
+ openDlg($("info"));
+}
+$("filters").addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;filter=b.dataset.f;
+ for(const x of $("filters").children)x.classList.toggle("on",x===b);renderView();
+});
+$("q").addEventListener("input",e=>{query=e.target.value;renderView()});
+$("backBtn").onclick=()=>{location.hash=""};
+
+/* backup covers every series */
+const msg=t=>$("bkMsg").textContent=t;
+$("backupBtn").onclick=()=>{$("bk").value=JSON.stringify(counts);msg("");openDlg($("backup"))};
+$("bkClose").onclick=()=>$("backup").close();
+$("bkCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("bk").value);msg("Copied")}catch(e){$("bk").select();msg("Select and copy the text")}};
+const clean=o=>{const c={};for(const[k,v]of Object.entries(o||{})){const n=+k,x=Math.floor(+v);if(n>=1&&n<=60&&x>0)c[n]=Math.min(999,x)}return c};
+function replaceSeries(sid,c){const old=counts[sid];counts[sid]=c;saveLocal(sid);for(let n=1;n<=60;n++)if((old[n]||0)!==(c[n]||0))queueWrite(sid,n)}
+$("bkLoad").onclick=()=>{try{const d=JSON.parse($("bk").value);if(!d||typeof d!=="object")throw 0;
+ const multi=SERIES.some(s=>d[s.id]&&typeof d[s.id]==="object");let k=0;
+ if(multi){for(const s of SERIES)if(d[s.id]){const c=clean(d[s.id]);k+=Object.keys(c).length;replaceSeries(s.id,c)}}
+ else{const c=clean(d);k=Object.keys(c).length;replaceSeries("s1",c)}  /* older single-series backups are Series 1 */
+ route();msg("Restored "+k+" beanz")}catch(e){msg("Not a valid backup")}};
+$("bkReset").onclick=e=>{const b=e.target;if(b.dataset.sure){replaceSeries(cur.id,{});route();$("bk").value=JSON.stringify(counts);msg(cur.name+" cleared");delete b.dataset.sure;b.textContent="Reset"}else{b.dataset.sure=1;b.textContent="Clear "+cur.name+"?"}};
+
+/* routing on #series-1 / #star-wars */
+let shown=null;
+function route(){
+ const s=SERIES.find(x=>x.hash===location.hash.slice(1));
+ if(s){
+  if(shown!==s.id){cur=s;filter="all";query="";$("q").value="";for(const x of $("filters").children)x.classList.toggle("on",x.dataset.f==="all");
+   $("vTitle").innerHTML=s.full;$("q").placeholder=s.id==="s1"?"Search by name, number or theme":"Search by name, number or rarity";
+   $("credit").innerHTML=`Names and images from the <a href="${s.wiki}" target="_blank" rel="noopener">Mighty Beanz Wiki</a>. Tap a bean's picture for details.`;
+   $("bkReset").textContent="Reset";delete $("bkReset").dataset.sure;window.scrollTo(0,0)}
+  document.title=s.name+" · Mighty Beanz";$("home").hidden=true;$("view").hidden=false;renderView();
+ }else{
+  if(shown!==null)window.scrollTo(0,0);
+  document.title="Mighty Beanz Collection";$("view").hidden=true;$("home").hidden=false;renderHome();
+ }
+ shown=s?s.id:null;
+}
+addEventListener("hashchange",route);
+route();
+connect();
+}
+</script>
+</body>
+</html>
